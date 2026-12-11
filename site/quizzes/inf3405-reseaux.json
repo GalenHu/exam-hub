@@ -1,0 +1,195 @@
+{
+  "id": "inf3405-reseaux",
+  "course": "INF3405",
+  "title": "Réseaux informatiques : révision",
+  "description": "Modèle en couches, adressage IPv4, TCP/UDP, Ethernet et routage.",
+  "timeLimit": 25,
+  "questions": [
+    {
+      "src": "Couches",
+      "type": "match",
+      "prompt": "Associe chaque protocole ou équipement à sa couche (modèle TCP/IP à 5 couches).",
+      "pairs": [
+        [
+          "HTTP",
+          "Application"
+        ],
+        [
+          "TCP",
+          "Transport"
+        ],
+        [
+          "IP",
+          "Réseau"
+        ],
+        [
+          "Ethernet / commutateur",
+          "Liaison"
+        ]
+      ],
+      "distractors": [
+        "Physique"
+      ],
+      "explanation": "Le commutateur travaille avec les adresses MAC (liaison), le routeur avec les adresses IP (réseau)."
+    },
+    {
+      "src": "Couches",
+      "type": "single",
+      "prompt": "Quelle est l'unité de données (PDU) de la couche transport avec TCP ?",
+      "choices": [
+        "Trame",
+        "Paquet",
+        "Segment",
+        "Bit"
+      ],
+      "answer": 2,
+      "explanation": "Segment (TCP) ou datagramme (UDP) au transport, paquet à la couche réseau, trame à la couche liaison."
+    },
+    {
+      "src": "Adressage IPv4",
+      "type": "numeric",
+      "prompt": "Combien d'adresses d'hôtes utilisables y a-t-il dans le réseau 192.168.4.0/26 ?",
+      "answer": 62,
+      "explanation": "/26 laisse 6 bits d'hôte : 2⁶ = 64 adresses, moins l'adresse réseau et la diffusion = 62."
+    },
+    {
+      "src": "Adressage IPv4",
+      "type": "short",
+      "prompt": "Quelle est l'adresse de diffusion (broadcast) du réseau contenant 10.20.30.77/27 ?",
+      "answer": [
+        "10.20.30.95"
+      ],
+      "explanation": "/27 = blocs de 32 : 64 à 95. L'hôte 77 est dans le bloc 10.20.30.64/27, donc la diffusion est 10.20.30.95."
+    },
+    {
+      "src": "Adressage IPv4",
+      "type": "short",
+      "prompt": "Écris le masque /20 en notation décimale pointée.",
+      "answer": [
+        "255.255.240.0"
+      ],
+      "explanation": "20 bits à 1 : 255.255 (16 bits) puis 11110000 = 240, puis 0."
+    },
+    {
+      "src": "Adressage IPv4",
+      "type": "multi",
+      "prompt": "Lesquelles de ces adresses sont privées (RFC 1918) ?",
+      "choices": [
+        "172.20.1.5",
+        "172.32.0.1",
+        "192.168.10.1",
+        "10.255.0.3",
+        "100.64.0.1"
+      ],
+      "answer": [
+        0,
+        2,
+        3
+      ],
+      "explanation": "Plages privées : 10.0.0.0/8, 172.16.0.0/12 (172.16 à 172.31) et 192.168.0.0/16. 100.64.0.0/10 est réservé au CGNAT, pas RFC 1918."
+    },
+    {
+      "src": "Transport",
+      "type": "tf",
+      "prompt": "UDP garantit que les datagrammes arrivent dans l'ordre d'envoi.",
+      "answer": 1,
+      "explanation": "Faux. UDP n'a ni ordre, ni retransmission, ni contrôle de congestion. Seulement une somme de contrôle optionnelle (obligatoire en IPv6)."
+    },
+    {
+      "src": "Transport",
+      "type": "single",
+      "prompt": "Quel est l'ordre des segments de l'établissement d'une connexion TCP ?",
+      "choices": [
+        "SYN, ACK, SYN-ACK",
+        "SYN, SYN-ACK, ACK",
+        "ACK, SYN, FIN",
+        "SYN, SYN, ACK"
+      ],
+      "answer": 1,
+      "explanation": "Poignée de main en trois temps : le client envoie SYN, le serveur répond SYN-ACK, le client confirme avec ACK."
+    },
+    {
+      "src": "Transport",
+      "type": "numeric",
+      "prompt": "Débit d'un lien : 10 Mb/s. Délai aller-retour (RTT) : 40 ms. Quelle fenêtre minimale (en octets) faut-il pour occuper le lien en continu ?",
+      "answer": 50000,
+      "explanation": "Produit débit × délai : 10 × 10⁶ b/s × 0,04 s = 400 000 bits = 50 000 octets."
+    },
+    {
+      "src": "Transport",
+      "type": "single",
+      "prompt": "Avec TCP Reno, que fait l'émetteur à la réception de trois ACK dupliqués ?",
+      "choices": [
+        "Il remet la fenêtre de congestion à 1 MSS et repart en démarrage lent",
+        "Il retransmet le segment manquant et divise la fenêtre de congestion par deux (fast recovery)",
+        "Il ferme la connexion",
+        "Il double la fenêtre"
+      ],
+      "answer": 1,
+      "explanation": "Trois ACK dupliqués indiquent une perte isolée : fast retransmit + fast recovery. La remise à 1 MSS arrive sur expiration du temporisateur."
+    },
+    {
+      "src": "Liaison",
+      "type": "single",
+      "prompt": "Quel protocole permet de trouver l'adresse MAC qui correspond à une adresse IPv4 du réseau local ?",
+      "choices": [
+        "DNS",
+        "DHCP",
+        "ARP",
+        "ICMP"
+      ],
+      "answer": 2,
+      "explanation": "ARP diffuse « qui a cette IP ? » sur le réseau local ; la machine concernée répond avec sa MAC."
+    },
+    {
+      "src": "Liaison",
+      "type": "tf",
+      "prompt": "Un commutateur Ethernet qui reçoit une trame pour une adresse MAC absente de sa table la diffuse sur tous ses ports sauf celui d'arrivée.",
+      "answer": 0,
+      "explanation": "Vrai. C'est l'inondation (flooding). Le commutateur apprendra le port de cette MAC quand elle répondra."
+    },
+    {
+      "src": "Routage",
+      "type": "single",
+      "prompt": "Table de routage : 10.0.0.0/8 → R1, 10.1.0.0/16 → R2, 10.1.2.0/24 → R3, 0.0.0.0/0 → R4. Où part un paquet pour 10.1.3.9 ?",
+      "choices": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "answer": 1,
+      "explanation": "Correspondance du plus long préfixe : 10.1.3.9 n'est pas dans 10.1.2.0/24, mais il est dans 10.1.0.0/16 (plus long que /8)."
+    },
+    {
+      "src": "Routage",
+      "type": "match",
+      "prompt": "Associe chaque protocole de routage à son type.",
+      "pairs": [
+        [
+          "RIP",
+          "Vecteur de distance"
+        ],
+        [
+          "OSPF",
+          "État des liens"
+        ],
+        [
+          "BGP",
+          "Vecteur de chemins (entre AS)"
+        ]
+      ],
+      "distractors": [
+        "Routage statique"
+      ],
+      "explanation": "RIP échange des distances avec ses voisins, OSPF inonde la topologie puis calcule Dijkstra, BGP annonce des chemins d'AS entre domaines."
+    },
+    {
+      "src": "Routage",
+      "type": "numeric",
+      "prompt": "Un datagramme IPv4 de 4000 octets (dont 20 octets d'en-tête, sans options) doit traverser un lien avec une MTU de 1500 octets. En combien de fragments est-il découpé ?",
+      "answer": 3,
+      "explanation": "Données : 3980 octets. Chaque fragment transporte au plus 1500 − 20 = 1480 octets (multiple de 8). 1480 + 1480 + 1020 = 3980 : 3 fragments."
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "id": "inf2010-structures",
+  "course": "INF2010",
+  "title": "Structures de données et algorithmes",
+  "description": "Complexité, arbres, monceaux, hachage, tris et graphes.",
+  "timeLimit": 25,
+  "questions": [
+    {
+      "src": "Complexité", "type": "single",
+      "prompt": "Quelle est la complexité de cette fonction ?",
+      "code": "int f(int n) {\n    int c = 0;\n    for (int i = 1; i < n; i *= 2)\n        for (int j = 0; j < n; j++)\n            c++;\n    return c;\n}",
+      "choices": ["O(n)", "O(n log n)", "O(n²)", "O(log n)"],
+      "answer": 1,
+      "explanation": "La boucle externe fait log₂ n tours (i double), l'interne n tours : O(n log n)."
+    },
+    {
+      "src": "Complexité", "type": "match",
+      "prompt": "Associe chaque opération à sa complexité dans le pire cas.",
+      "pairs": [["Recherche dans un ABR quelconque", "O(n)"], ["Recherche dans un arbre AVL", "O(log n)"], ["Accès par index dans un tableau", "O(1)"], ["Tri par fusion", "O(n log n)"]],
+      "distractors": ["O(n²)"],
+      "explanation": "Un ABR non équilibré peut dégénérer en liste. L'AVL garde une hauteur en O(log n)."
+    },
+    {
+      "src": "Arbres", "type": "short",
+      "prompt": "On insère dans un ABR vide : 50, 30, 70, 20, 40, 60, 80. Donne le parcours post-ordre (valeurs séparées par des espaces).",
+      "answer": ["20 40 30 60 80 70 50", "20, 40, 30, 60, 80, 70, 50"],
+      "explanation": "Post-ordre = gauche, droite, racine : 20 40 30 | 60 80 70 | 50."
+    },
+    {
+      "src": "Arbres", "type": "numeric",
+      "prompt": "Quel est le nombre maximal de nœuds dans un arbre binaire de hauteur 4 (une feuille seule a une hauteur de 0) ?",
+      "answer": 31,
+      "explanation": "2^(h+1) − 1 = 2⁵ − 1 = 31."
+    },
+    {
+      "src": "Arbres", "type": "single",
+      "prompt": "Dans un arbre AVL, on insère 10, 20, 30 dans cet ordre. Quelle opération rééquilibre l'arbre ?",
+      "choices": ["Rotation simple à droite", "Rotation simple à gauche", "Double rotation gauche-droite", "Aucune"],
+      "answer": 1,
+      "explanation": "Cas droite-droite : la racine 10 a un facteur de −2, une rotation simple à gauche place 20 à la racine."
+    },
+    {
+      "src": "Monceaux", "type": "short",
+      "prompt": "Monceau-min stocké dans un tableau : [2, 5, 3, 9, 6, 4]. Après un `deleteMin`, quel est le tableau ? (valeurs séparées par des espaces)",
+      "answer": ["3 5 4 9 6", "3, 5, 4, 9, 6"],
+      "explanation": "On retire 2, on met le dernier (4) à la racine, puis on le fait descendre : 4 est comparé à 5 et 3, on échange avec 3. Résultat : 3 5 4 9 6."
+    },
+    {
+      "src": "Monceaux", "type": "single",
+      "prompt": "Dans un monceau stocké à partir de l'index 1, où sont les enfants du nœud à l'index i ?",
+      "choices": ["i+1 et i+2", "2i et 2i+1", "2i+1 et 2i+2", "i/2 et i/2+1"],
+      "answer": 1,
+      "explanation": "Avec un tableau qui commence à 1 : enfants en 2i et 2i+1, parent en ⌊i/2⌋. (Avec un départ à 0 : 2i+1 et 2i+2.)"
+    },
+    {
+      "src": "Monceaux", "type": "tf",
+      "prompt": "Construire un monceau à partir de n éléments avec `buildHeap` (percolation descendante à partir du milieu) coûte O(n).",
+      "answer": 0,
+      "explanation": "Vrai. La plupart des nœuds sont près des feuilles et descendent peu : la somme est linéaire, pas O(n log n)."
+    },
+    {
+      "src": "Hachage", "type": "numeric",
+      "prompt": "Table de taille 11, h(k) = k mod 11, sondage linéaire. On insère 22, 33, 14, puis 25. À quel index 25 est-il placé ?",
+      "answer": 4,
+      "explanation": "22 → 0 ; 33 → 0 occupé, donc 1 ; 14 → 3 ; 25 → 25 mod 11 = 3, occupé par 14, donc la case suivante : 4."
+    },
+    {
+      "src": "Hachage", "type": "single",
+      "prompt": "Pourquoi choisit-on souvent une taille de table de hachage qui est un nombre premier ?",
+      "choices": ["Pour économiser de la mémoire", "Pour mieux répartir les clés et éviter des cycles courts lors du sondage", "Parce que le modulo est plus rapide", "C'est obligatoire pour le chaînage"],
+      "answer": 1,
+      "explanation": "Avec une taille première, les clés ayant des régularités (multiples d'un même nombre) se répartissent mieux, et le sondage quadratique ou double visite plus de cases."
+    },
+    {
+      "src": "Tris", "type": "multi",
+      "prompt": "Lesquels de ces tris sont stables dans leur version classique ?",
+      "choices": ["Tri par fusion", "Tri rapide (quicksort)", "Tri par insertion", "Tri par monceau (heapsort)"],
+      "answer": [0, 2],
+      "explanation": "Fusion et insertion conservent l'ordre des éléments égaux. Quicksort et heapsort font des échanges à distance qui le cassent."
+    },
+    {
+      "src": "Tris", "type": "single",
+      "prompt": "Quand le tri rapide atteint-il O(n²) avec le premier élément comme pivot ?",
+      "choices": ["Quand le tableau est aléatoire", "Quand le tableau est déjà trié", "Jamais", "Quand tous les éléments sont distincts"],
+      "answer": 1,
+      "explanation": "Sur un tableau trié, chaque partition est vide d'un côté : n + (n−1) + … = O(n²). La médiane de trois évite ce cas."
+    },
+    {
+      "src": "Graphes", "type": "short",
+      "prompt": "Graphe orienté : A→B, A→C, B→D, C→D, D→E. Donne un tri topologique qui commence par A puis B (lettres séparées par des espaces).",
+      "answer": ["A B C D E"],
+      "explanation": "Après A et B, D dépend encore de C : il faut placer C avant D, puis E."
+    },
+    {
+      "src": "Graphes", "type": "single",
+      "prompt": "Quel algorithme ne fonctionne pas correctement en présence d'arêtes de poids négatif ?",
+      "choices": ["Bellman-Ford", "Dijkstra", "Parcours en largeur sur un graphe non pondéré", "Floyd-Warshall (sans cycle négatif)"],
+      "answer": 1,
+      "explanation": "Dijkstra fige la distance d'un nœud dès qu'il est retiré de la file ; une arête négative trouvée plus tard pourrait la réduire."
+    },
+    {
+      "src": "Graphes", "type": "numeric",
+      "prompt": "Combien d'arêtes possède un arbre couvrant d'un graphe connexe de 12 sommets ?",
+      "answer": 11,
+      "explanation": "Un arbre à n sommets a toujours n − 1 arêtes."
+    }
+  ]
+}

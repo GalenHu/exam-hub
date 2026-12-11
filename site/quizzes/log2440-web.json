@@ -1,0 +1,106 @@
+{
+  "id": "log2440-web",
+  "course": "LOG2440",
+  "title": "Développement Web : révision",
+  "description": "HTTP, HTML/CSS, JavaScript asynchrone, DOM et API REST.",
+  "timeLimit": 20,
+  "questions": [
+    {
+      "src": "HTTP", "type": "match",
+      "prompt": "Associe chaque code de statut HTTP à sa signification.",
+      "pairs": [["201", "Ressource créée"], ["304", "Pas modifié (utiliser le cache)"], ["401", "Non authentifié"], ["404", "Ressource introuvable"]],
+      "distractors": ["Erreur interne du serveur"],
+      "explanation": "2xx succès, 3xx redirection/cache, 4xx erreur du client, 5xx erreur du serveur (500 = erreur interne)."
+    },
+    {
+      "src": "HTTP", "type": "multi",
+      "prompt": "Lesquelles de ces méthodes HTTP sont idempotentes ?",
+      "choices": ["GET", "POST", "PUT", "DELETE", "PATCH"],
+      "answer": [0, 2, 3],
+      "explanation": "Répéter un GET, PUT ou DELETE laisse le serveur dans le même état. POST crée une nouvelle ressource à chaque fois ; PATCH n'est pas garanti idempotent."
+    },
+    {
+      "src": "HTTP", "type": "single",
+      "prompt": "Une page sur https://app.exemple.com appelle `fetch` vers https://api.exemple.com. Qui décide si le navigateur laisse le script lire la réponse ?",
+      "choices": ["Le navigateur seul, sans regarder la réponse", "Le serveur de l'API, avec l'en-tête Access-Control-Allow-Origin", "Le serveur de la page, avec un cookie", "Personne, les sous-domaines sont toujours permis"],
+      "answer": 1,
+      "explanation": "C'est CORS : origines différentes (le sous-domaine compte), donc le serveur de l'API doit autoriser l'origine dans ses en-têtes."
+    },
+    {
+      "src": "HTML/CSS", "type": "numeric",
+      "prompt": "Quelle est la largeur totale occupée par cette boîte, en px (sans compter la marge) ?",
+      "code": ".carte {\n  box-sizing: content-box;\n  width: 200px;\n  padding: 10px;\n  border: 2px solid black;\n  margin: 8px;\n}",
+      "answer": 224,
+      "explanation": "content-box : 200 + 2 × 10 (padding) + 2 × 2 (bordure) = 224 px. Avec border-box, ce serait 200 px."
+    },
+    {
+      "src": "HTML/CSS", "type": "single",
+      "prompt": "Quel sélecteur a la plus grande spécificité ?",
+      "choices": ["`div p.note`", "`#menu a`", "`.nav .item a`", "`ul li a:hover`"],
+      "answer": 1,
+      "explanation": "Un identifiant l'emporte sur n'importe quel nombre de classes : `#menu a` vaut (1,0,1), contre (0,2,1) au mieux pour les autres."
+    },
+    {
+      "src": "HTML/CSS", "type": "single",
+      "prompt": "Avec `display: flex; justify-content: space-between;` sur un conteneur en rangée, que contrôle `justify-content` ?",
+      "choices": ["L'alignement vertical des éléments", "La répartition des éléments sur l'axe principal (horizontal ici)", "L'ordre des éléments", "Le retour à la ligne"],
+      "answer": 1,
+      "explanation": "`justify-content` agit sur l'axe principal, `align-items` sur l'axe secondaire. `flex-wrap` gère le retour à la ligne."
+    },
+    {
+      "src": "JavaScript", "type": "short",
+      "prompt": "Dans quel ordre ces lettres sont-elles affichées ? (sans espaces, ex. ABCD)",
+      "code": "console.log(\"A\");\nsetTimeout(() => console.log(\"B\"), 0);\nPromise.resolve().then(() => console.log(\"C\"));\nconsole.log(\"D\");",
+      "answer": ["ADCB"],
+      "explanation": "Le code synchrone d'abord (A, D), puis les microtâches (promesses : C), puis les macrotâches (setTimeout : B)."
+    },
+    {
+      "src": "JavaScript", "type": "single",
+      "prompt": "Qu'affiche ce code ?",
+      "code": "for (var i = 0; i < 3; i++) {\n  setTimeout(() => console.log(i), 0);\n}",
+      "choices": ["0 1 2", "3 3 3", "undefined ×3", "Une erreur"],
+      "answer": 1,
+      "explanation": "`var` a une portée de fonction : les trois fonctions partagent le même `i`, qui vaut 3 quand elles s'exécutent. Avec `let`, on obtient 0 1 2."
+    },
+    {
+      "src": "JavaScript", "type": "tf",
+      "prompt": "`[] == false` vaut `true` en JavaScript.",
+      "answer": 0,
+      "explanation": "Vrai, à cause de la coercition : [] devient \"\" puis 0, et false devient 0. D'où la règle : utiliser `===`."
+    },
+    {
+      "src": "JavaScript", "type": "single",
+      "prompt": "Quelle est la différence principale entre `Promise.all` et `Promise.allSettled` ?",
+      "choices": ["Aucune", "`all` rejette dès qu'une promesse échoue ; `allSettled` attend toutes les promesses et donne le statut de chacune", "`allSettled` exécute les promesses en série", "`all` ignore les erreurs"],
+      "answer": 1,
+      "explanation": "Les promesses s'exécutent déjà en parallèle dans les deux cas ; seule la gestion des échecs change."
+    },
+    {
+      "src": "DOM", "type": "single",
+      "prompt": "Pourquoi préférer `textContent` à `innerHTML` pour afficher un texte entré par un utilisateur ?",
+      "choices": ["C'est plus joli", "`innerHTML` interprète le HTML et peut exécuter du code injecté (XSS)", "`textContent` est plus lent mais compatible", "`innerHTML` ne marche pas dans un `div`"],
+      "answer": 1,
+      "explanation": "Insérer du texte non fiable avec innerHTML ouvre la porte aux attaques XSS ; textContent l'affiche tel quel."
+    },
+    {
+      "src": "DOM", "type": "single",
+      "prompt": "Une liste contient 500 boutons ajoutés dynamiquement. Quelle approche est la plus efficace pour gérer les clics ?",
+      "choices": ["Un écouteur sur chaque bouton", "Un seul écouteur sur la liste, avec `event.target.closest(\"button\")` (délégation)", "Un `setInterval` qui vérifie les clics", "Un attribut `onclick` dans chaque bouton"],
+      "answer": 1,
+      "explanation": "La délégation d'événements profite de la propagation (bubbling) : un seul écouteur, qui marche aussi pour les boutons ajoutés plus tard."
+    },
+    {
+      "src": "API REST", "type": "single",
+      "prompt": "Quelle requête est la plus conforme à REST pour modifier le courriel de l'utilisateur 42 ?",
+      "choices": ["GET /updateUser?id=42&email=…", "POST /users/42/delete", "PATCH /users/42 avec le nouveau courriel dans le corps", "PUT /users avec id=42 dans l'URL de requête"],
+      "answer": 2,
+      "explanation": "La ressource est dans l'URL (/users/42) et la méthode dit l'action. PATCH pour une modification partielle, PUT pour un remplacement complet."
+    },
+    {
+      "src": "API REST", "type": "short",
+      "prompt": "Quel en-tête HTTP indique au serveur que le corps de la requête est du JSON ?",
+      "answer": ["Content-Type", "Content-Type: application/json", "content-type"],
+      "explanation": "`Content-Type: application/json`. L'en-tête `Accept` indique plutôt le format attendu en réponse."
+    }
+  ]
+}

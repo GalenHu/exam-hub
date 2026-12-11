@@ -1,0 +1,120 @@
+{
+  "id": "inf1015-cpp",
+  "course": "INF1015",
+  "title": "C++ orienté objet : révision",
+  "description": "Pointeurs intelligents, copie, héritage, polymorphisme, templates et STL. Réponds, valide, puis lis l'explication.",
+  "timeLimit": 25,
+  "questions": [
+    {
+      "src": "Mémoire", "type": "single",
+      "prompt": "Quel pointeur intelligent faut-il utiliser pour un objet qui n'a qu'un seul propriétaire ?",
+      "choices": ["`std::shared_ptr`", "`std::unique_ptr`", "`std::weak_ptr`", "Un pointeur brut avec `delete` dans le destructeur"],
+      "answer": 1,
+      "explanation": "`unique_ptr` exprime la possession exclusive, sans compteur de références. Il se déplace (`std::move`) mais ne se copie pas."
+    },
+    {
+      "src": "Mémoire", "type": "numeric",
+      "prompt": "Que vaut `a.use_count()` à la fin de ce bloc ?",
+      "code": "auto a = std::make_shared<int>(7);\nauto b = a;\n{\n    auto c = b;\n}\nstd::weak_ptr<int> w = a;",
+      "answer": 2,
+      "explanation": "`a` et `b` partagent l'objet (2). `c` est détruit en sortant du bloc. Un `weak_ptr` n'augmente pas le compteur."
+    },
+    {
+      "src": "Mémoire", "type": "tf",
+      "prompt": "Ce code compile : `std::unique_ptr<int> p = std::make_unique<int>(3); auto q = p;`",
+      "answer": 1,
+      "explanation": "Faux. Le constructeur de copie de `unique_ptr` est supprimé. Il faut `auto q = std::move(p);`, après quoi `p` est nul."
+    },
+    {
+      "src": "Copie", "type": "multi",
+      "prompt": "Une classe gère elle-même un tableau alloué avec `new[]`. Selon la règle des trois, lesquelles de ces fonctions doit-elle définir ?",
+      "choices": ["Le destructeur", "Le constructeur de copie", "L'opérateur d'affectation par copie", "L'opérateur `==`", "Le constructeur par défaut"],
+      "answer": [0, 1, 2],
+      "explanation": "Si une classe a besoin d'un destructeur pour libérer une ressource, elle a aussi besoin d'une copie profonde (constructeur et `operator=`), sinon deux objets libèrent le même tableau."
+    },
+    {
+      "src": "Copie", "type": "single",
+      "prompt": "Que se passe-t-il le plus probablement à la fin de `main` ?",
+      "code": "struct Tampon {\n    int* data = new int[10];\n    ~Tampon() { delete[] data; }\n};\n\nint main() {\n    Tampon a;\n    Tampon b = a;\n}",
+      "choices": ["Rien de spécial", "Une fuite de mémoire seulement", "Une double libération (comportement indéfini)", "Une erreur de compilation"],
+      "answer": 2,
+      "explanation": "La copie générée par le compilateur copie le pointeur (copie superficielle) : `a` et `b` font `delete[]` sur le même tableau."
+    },
+    {
+      "src": "Copie", "type": "single",
+      "prompt": "Dans un opérateur d'affectation par copie écrit à la main, à quoi sert le test `if (this != &autre)` ?",
+      "choices": ["À éviter une copie inutile seulement", "À gérer l'auto-affectation `x = x` sans libérer la ressource avant de la copier", "À empêcher la copie d'objets constants", "À rien, le compilateur le fait déjà"],
+      "answer": 1,
+      "explanation": "Sans ce test (ou l'idiome copy-and-swap), `x = x` libère d'abord les données puis tente de les copier depuis une mémoire déjà libérée."
+    },
+    {
+      "src": "Polymorphisme", "type": "short",
+      "prompt": "Qu'affiche ce programme ?",
+      "code": "struct A { void f() { cout << \"A\"; } virtual void g() { cout << \"a\"; } };\nstruct B : A { void f() { cout << \"B\"; } void g() override { cout << \"b\"; } };\n\nint main() {\n    A* p = new B;\n    p->f();\n    p->g();\n}",
+      "answer": ["Ab"],
+      "explanation": "`f` n'est pas virtuelle : l'appel se résout selon le type statique (`A`). `g` est virtuelle : l'appel suit le type dynamique (`B`)."
+    },
+    {
+      "src": "Polymorphisme", "type": "single",
+      "prompt": "Pourquoi une classe de base polymorphe doit-elle avoir un destructeur virtuel ?",
+      "choices": ["Pour pouvoir être instanciée", "Pour que `delete` sur un pointeur de base appelle aussi le destructeur de la classe dérivée", "Pour accélérer les appels virtuels", "Pour interdire l'héritage multiple"],
+      "answer": 1,
+      "explanation": "Sans destructeur virtuel, `delete pBase` sur un objet dérivé est un comportement indéfini et ne détruit pas la partie dérivée."
+    },
+    {
+      "src": "Polymorphisme", "type": "tf",
+      "prompt": "Une classe qui contient au moins une fonction virtuelle pure (`= 0`) ne peut pas être instanciée directement.",
+      "answer": 0,
+      "explanation": "Vrai. Elle est abstraite ; seules les classes dérivées qui redéfinissent toutes les fonctions pures peuvent être instanciées."
+    },
+    {
+      "src": "Polymorphisme", "type": "single",
+      "prompt": "On passe un objet `Chien` (dérivé d'`Animal`) à `void afficher(Animal a)`, puis on appelle la méthode virtuelle `a.cri()`. Quelle version s'exécute ?",
+      "choices": ["`Chien::cri`", "`Animal::cri`", "Ça ne compile pas", "Ça dépend du compilateur"],
+      "answer": 1,
+      "explanation": "Le passage par valeur fait du « slicing » : seule la partie `Animal` est copiée. Pour garder le polymorphisme, passe `const Animal&`."
+    },
+    {
+      "src": "Héritage", "type": "match",
+      "prompt": "Associe chaque membre de `Base` à son accès dans une classe `D : protected Base` (vu de l'extérieur de `D`).",
+      "pairs": [["membre `public` de Base", "protected dans D"], ["membre `protected` de Base", "protected dans D"], ["membre `private` de Base", "inaccessible dans D"]],
+      "distractors": ["public dans D"],
+      "explanation": "L'héritage `protected` abaisse les membres publics à `protected`. Les membres privés de la base ne sont jamais accessibles dans la dérivée."
+    },
+    {
+      "src": "Templates & STL", "type": "single",
+      "prompt": "Quel conteneur donne une recherche par clé en O(log n) avec les clés triées ?",
+      "choices": ["`std::vector`", "`std::unordered_map`", "`std::map`", "`std::list`"],
+      "answer": 2,
+      "explanation": "`std::map` est un arbre équilibré (O(log n), parcours trié). `unordered_map` est une table de hachage : O(1) en moyenne, sans ordre."
+    },
+    {
+      "src": "Templates & STL", "type": "single",
+      "prompt": "Qu'est-ce qui ne va pas dans cette boucle ?",
+      "code": "std::vector<int> v = {1, 2, 3, 4};\nfor (auto it = v.begin(); it != v.end(); ++it)\n    if (*it % 2 == 0)\n        v.erase(it);",
+      "choices": ["Rien", "`erase` invalide `it`, il faut écrire `it = v.erase(it)` sans incrémenter dans ce cas", "`erase` ne fonctionne pas sur un vector", "Il faut utiliser `remove` à la place de `erase` sur un vector de int"],
+      "answer": 1,
+      "explanation": "Après `erase`, l'itérateur est invalide. Le bon patron : `it = v.erase(it)` dans la branche, `++it` sinon. Ou plus simple : `std::erase_if(v, ...)` (C++20)."
+    },
+    {
+      "src": "Templates & STL", "type": "numeric",
+      "prompt": "Que vaut `n` ?",
+      "code": "std::vector<int> v = {5, 2, 8, 2, 9, 2};\nauto n = std::count_if(v.begin(), v.end(),\n                       [](int x) { return x > 2; });",
+      "answer": 3,
+      "explanation": "Les éléments plus grands que 2 sont 5, 8 et 9."
+    },
+    {
+      "src": "Templates & STL", "type": "tf",
+      "prompt": "La définition d'une fonction template est habituellement placée dans le fichier d'en-tête (.hpp) plutôt que dans le .cpp.",
+      "answer": 0,
+      "explanation": "Vrai. Le compilateur doit voir la définition pour instancier le template avec chaque type utilisé."
+    },
+    {
+      "src": "Templates & STL", "type": "single",
+      "prompt": "Dans une lambda, que capture `[&]` ?",
+      "choices": ["Toutes les variables locales utilisées, par copie", "Toutes les variables locales utilisées, par référence", "Seulement `this`", "Rien"],
+      "answer": 1,
+      "explanation": "`[&]` capture par référence, `[=]` par copie. Attention aux références vers des variables locales si la lambda survit au bloc."
+    }
+  ]
+}

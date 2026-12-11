@@ -113,7 +113,7 @@ function route() {
   if (view === "c") return renderCourse(arg.split("/")[0], arg.split("/")[1]);
   if (view === "x") return renderRoom(arg);
   if (view === "quizzes") return renderQuizList();
-  if (view === "q") return renderQuiz(arg);
+  if (view === "q") return arg.endsWith("/examen") ? renderQuiz(arg.slice(0, -7)) : renderPractice(arg);
   if (view === "progress") return renderProgress();
   app.innerHTML = `<div class="wrap"><div class="empty">Page introuvable. <a href="#/">Retour à l’accueil</a></div></div>`;
 }
@@ -252,9 +252,9 @@ function quizRow(q) {
   const best = store.get("quizbest:" + q.id, null);
   return `<div class="row">
     <div class="row-main"><a class="row-title" href="#/q/${encodeURIComponent(q.id)}">${esc(q.title)}</a>
-      <span class="tag">${q.count} questions</span>${q.timeLimit ? `<span class="tag">${q.timeLimit} min</span>` : ""}
+      <span class="tag">${q.count} questions</span>
       ${best != null ? `<span class="tag done">Meilleur : ${best} %</span>` : ""}</div>
-    <div class="row-actions"><a class="btn sm primary" href="#/q/${encodeURIComponent(q.id)}">Commencer</a></div>
+    <div class="row-actions"><a class="btn sm ghost" href="#/q/${encodeURIComponent(q.id)}/examen">Mode examen</a><a class="btn sm primary" href="#/q/${encodeURIComponent(q.id)}">S’entraîner</a></div>
   </div>`;
 }
 
@@ -264,146 +264,39 @@ function getPdfjs() {
   if (!pdfjsPromise) pdfjsPromise = import(PDFJS).then((m) => { m.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; return m; });
   return pdfjsPromise;
 }
-function renderRoom(path) {
-  const { course, item } = findItem(path);
-  if (!item) { app.innerHTML = `<div class="wrap"><div class="empty">Fichier introuvable. <a href="#/">Retour aux cours</a></div></div>`; return; }
-  const timed = isExamKind(item.kind) && !isSolutionOnly(item) && !item.tags.includes("Aide-mémoire");
-  const sols = solutionsFor(course, item);
-  const siblings = course.items.filter((o) => o.kind === item.kind && o !== item && !sols.includes(o)).slice(0, 8);
-  const p = progress()[path];
-  const backTab = `#/c/${encodeURIComponent(course.code)}/${encodeURIComponent(item.kind)}`;
-  app.innerHTML = `<div class="room">
-    <div class="viewer" id="viewer">
-      <div class="viewer-bar">
-        <div style="display:flex;gap:10px;align-items:center;min-width:0">
-          <a class="btn sm ghost" href="${backTab}">← ${esc(course.code)}</a>
-          <span class="title">${esc(kindSingle(item.kind))} · ${esc(item.label)}</span>
-          ${item.tags.map(tagHtml).join("")}
-        </div>
-        <div style="display:flex;gap:4px">
-          <button class="btn sm ghost" id="zout" title="Zoom arrière">−</button>
-          <button class="btn sm ghost" id="zin" title="Zoom avant">+</button>
-          <button class="btn sm ghost" id="dim" title="Pages sombres">◐</button>
-          <a class="btn sm ghost" href="${esc(fileUrl(item))}" download title="Télécharger">${ICON.dl}</a>
-        </div>
-      </div>
-      <div class="pages" id="pages"><div class="loading"><div class="spinner"></div>Chargement du ${esc(item.ext.toUpperCase())}…</div></div>
-    </div>
-    <aside class="panel">
-      ${timed ? `<section>
-        <h3>Minuterie <span class="faint mono" id="tmode"></span></h3>
-        <div class="progress-bar"><i id="tbar" style="width:0%"></i></div>
-        <div class="timer" id="tclock">0:00</div>
-        <div class="timer-ctl">
-          <button class="btn sm primary" id="tstart">Démarrer</button>
-          <button class="btn sm" id="treset">Réinitialiser</button>
-          <select id="tdur" aria-label="Durée">${[30, 60, 90, 120, 150, 180].map((m) => `<option value="${m}">${m >= 60 ? m / 60 + " h" : m + " min"}</option>`).join("")}</select>
-        </div>
-      </section>` : ""}
-      <section>
-        <h3>Brouillon <span class="faint" id="saved" style="font-size:12px;font-weight:400"></span></h3>
-        <textarea class="notes" id="notes" placeholder="Fais tes calculs ici. Sauvegardé automatiquement dans ce navigateur."></textarea>
-      </section>
-      <section>
-        <h3>Auto-évaluation</h3>
-        <div class="score-row">
-          <input id="score" type="number" min="0" max="100" placeholder="—" value="${esc(p?.score ?? "")}" aria-label="Note en pourcentage" /><span class="muted">%</span>
-          <button class="btn sm ${p ? "" : "primary"}" id="done">${p ? "Terminé ✓" : "Marquer comme terminé"}</button>
-        </div>
-        ${p ? `<div class="faint" style="font-size:13px;margin-top:8px">Terminé le ${new Date(p.at).toLocaleDateString("fr-CA")}${p.time ? " en " + fmtTime(p.time) : ""}</div>` : ""}
-      </section>
-      ${sols.length ? `<section><h3>Solutions</h3><div class="related">${sols.map((s) => `<a href="#/x/${encodeURIComponent(s.path)}"><span>${esc(s.label)} ${s.variant ? `<span class="faint mono">${esc(s.variant)}</span>` : ""}</span><span>→</span></a>`).join("")}</div></section>` : ""}
-      ${siblings.length ? `<section><h3>Autres ${esc(kindLabel(item.kind).toLowerCase())}</h3><div class="related">${siblings.map((s) => `<a href="#/x/${encodeURIComponent(s.path)}"><span>${esc(s.label)} ${s.tags.map((t) => `<span class="faint">· ${esc(t)}</span>`).join("")}</span><span>→</span></a>`).join("")}</div></section>` : ""}
-    </aside>
-  </div>`;
+const fmtPts = (x) => (Math.round(x * 100) / 100).toLocaleString("fr-CA");
+const GRADES = [{ v: 1, label: "Bonne", cls: "good" }, { v: 0.5, label: "Partielle", cls: "half" }, { v: 0, label: "Mauvaise", cls: "bad" }];
 
-  // notes
-  const notes = app.querySelector("#notes");
-  notes.value = store.get("notes:" + path, "");
-  let nt;
-  notes.addEventListener("input", () => { clearTimeout(nt); nt = setTimeout(() => { store.set("notes:" + path, notes.value); app.querySelector("#saved").textContent = "sauvegardé"; }, 400); });
-
-  // timer
-  let tick = null, timerState = null;
-  if (timed) {
-    const key = "timer:" + path;
-    const def = state.config.durations?.[item.kind] || 120;
-    timerState = store.get(key, { dur: def, elapsed: 0, runningSince: null });
-    const $ = (id) => app.querySelector(id);
-    $("#tdur").value = String(timerState.dur);
-    if (!$("#tdur").value) { $("#tdur").insertAdjacentHTML("beforeend", `<option value="${timerState.dur}">${timerState.dur} min</option>`); $("#tdur").value = String(timerState.dur); }
-    const elapsed = () => timerState.elapsed + (timerState.runningSince ? (Date.now() - timerState.runningSince) / 1000 : 0);
-    const paint = () => {
-      const total = timerState.dur * 60, left = total - elapsed();
-      $("#tclock").textContent = left >= 0 ? fmtTime(left) : "+" + fmtTime(-left);
-      $("#tclock").classList.toggle("low", left < 10 * 60 && (timerState.runningSince || timerState.elapsed));
-      $("#tbar").style.width = Math.min(100, (elapsed() / total) * 100) + "%";
-      $("#tstart").textContent = timerState.runningSince ? "Pause" : timerState.elapsed ? "Reprendre" : "Démarrer";
-      $("#tmode").textContent = left < 0 ? "temps dépassé" : timerState.runningSince ? "en cours" : timerState.elapsed ? "en pause" : "";
-    };
-    const save = () => store.set(key, timerState);
-    $("#tstart").addEventListener("click", () => {
-      if (timerState.runningSince) { timerState.elapsed = elapsed(); timerState.runningSince = null; }
-      else timerState.runningSince = Date.now();
-      save(); paint();
-    });
-    $("#treset").addEventListener("click", async () => {
-      if (timerState.elapsed || timerState.runningSince) { if (!(await modal({ title: "Réinitialiser la minuterie ?", body: "Le temps écoulé pour cet examen sera effacé. Tes notes sont conservées.", confirm: "Réinitialiser" }))) return; }
-      timerState = { dur: timerState.dur, elapsed: 0, runningSince: null }; save(); paint();
-    });
-    $("#tdur").addEventListener("change", (e) => { timerState.dur = Number(e.target.value); save(); paint(); });
-    tick = setInterval(paint, 500);
-    paint();
-    timerState.elapsedFn = elapsed;
-  }
-
-  // completion
-  app.querySelector("#done").addEventListener("click", () => {
-    const score = app.querySelector("#score").value;
-    const time = timerState?.elapsedFn ? Math.round(timerState.elapsedFn()) : null;
-    if (timerState?.runningSince) { timerState.elapsed = timerState.elapsedFn(); timerState.runningSince = null; const { elapsedFn, ...t } = timerState; store.set("timer:" + path, t); }
-    setProgress(path, { score: score === "" ? null : Math.max(0, Math.min(100, Number(score))), at: Date.now(), time, code: course.code, label: item.label, kind: item.kind });
-    renderRoom(path);
-  });
-  app.querySelector("#score").addEventListener("change", (e) => {
-    const cur = progress()[path]; if (cur) setProgress(path, { ...cur, score: e.target.value === "" ? null : Math.max(0, Math.min(100, Number(e.target.value))) });
-  });
-
-  // viewer
-  const pages = app.querySelector("#pages");
-  let zoom = store.get("zoom", 1), dim = store.get("dim", false), doc = null, observer = null, disposed = false;
-  const applyDim = () => pages.querySelectorAll(".page").forEach((p) => p.classList.toggle("dim", dim));
-  app.querySelector("#dim").addEventListener("click", () => { dim = !dim; store.set("dim", dim); applyDim(); });
-  const setZoom = (z) => { zoom = Math.min(2.5, Math.max(0.5, z)); store.set("zoom", zoom); if (doc) layoutPdf(); };
-  app.querySelector("#zin").addEventListener("click", () => setZoom(zoom + 0.15));
-  app.querySelector("#zout").addEventListener("click", () => setZoom(zoom - 0.15));
-
-  async function layoutPdf() {
+// A PDF/text/image viewer that can switch between documents (énoncé ↔ solution).
+function createViewer(host) {
+  let zoom = store.get("zoom", 1), dim = store.get("dim", false), doc = null, observer = null, disposed = false, token = 0, current = null;
+  const pageEls = () => [...host.querySelectorAll(".page")];
+  async function layout() {
     observer?.disconnect();
     const first = await doc.getPage(1);
     const vp1 = first.getViewport({ scale: 1 });
-    const avail = Math.min(pages.clientWidth - 32, 900) * zoom;
-    pages.innerHTML = "";
-    const rendered = new Map();
+    const avail = Math.min(host.clientWidth - 32, 900) * zoom;
+    host.innerHTML = "";
+    const done = new Set();
+    const d = doc;
     observer = new IntersectionObserver((entries) => {
-      for (const e of entries) if (e.isIntersecting && !rendered.has(e.target)) { rendered.set(e.target, true); drawPage(e.target); }
-    }, { root: app.querySelector("#viewer"), rootMargin: "800px 0px" });
+      for (const e of entries) if (e.isIntersecting && !done.has(e.target)) { done.add(e.target); draw(e.target); }
+    }, { root: host.parentElement, rootMargin: "800px 0px" });
     for (let n = 1; n <= doc.numPages; n++) {
       const wrap = document.createElement("div");
       wrap.className = "page" + (dim ? " dim" : "");
       wrap.dataset.n = n;
       wrap.style.width = avail + "px";
       wrap.style.aspectRatio = `${vp1.width} / ${vp1.height}`;
-      pages.append(wrap);
-      const num = document.createElement("div"); num.className = "page-num"; num.textContent = `${n} / ${doc.numPages}`; pages.append(num);
+      host.append(wrap);
+      const num = document.createElement("div"); num.className = "page-num"; num.textContent = `${n} / ${doc.numPages}`; host.append(num);
       observer.observe(wrap);
     }
-    async function drawPage(wrap) {
-      const page = await doc.getPage(Number(wrap.dataset.n));
-      if (disposed) return;
+    async function draw(wrap) {
+      const page = await d.getPage(Number(wrap.dataset.n));
+      if (disposed || d !== doc) return;
       const vp0 = page.getViewport({ scale: 1 });
-      const scale = (avail / vp0.width) * Math.min(window.devicePixelRatio || 1, 2);
-      const vp = page.getViewport({ scale });
+      const vp = page.getViewport({ scale: (avail / vp0.width) * Math.min(window.devicePixelRatio || 1, 2) });
       const canvas = document.createElement("canvas");
       canvas.width = vp.width; canvas.height = vp.height;
       wrap.style.aspectRatio = `${vp0.width} / ${vp0.height}`;
@@ -411,35 +304,308 @@ function renderRoom(path) {
       wrap.replaceChildren(canvas);
     }
   }
-
-  (async () => {
+  async function open(item) {
+    const my = ++token;
+    current = item;
     const url = fileUrl(item);
+    observer?.disconnect();
+    if (doc) { doc.destroy(); doc = null; }
+    host.innerHTML = `<div class="loading"><div class="spinner"></div>Chargement du ${esc(item.ext.toUpperCase())}…</div>`;
     try {
       if (item.ext === "pdf") {
         const pdfjs = await getPdfjs();
-        doc = await pdfjs.getDocument({ url }).promise;
-        if (!disposed) await layoutPdf();
-      } else if (["txt", "md"].includes(item.ext)) {
+        const d = await pdfjs.getDocument({ url }).promise;
+        if (my !== token || disposed) { d.destroy(); return null; }
+        doc = d;
+        await layout();
+        return doc;
+      }
+      if (["txt", "md"].includes(item.ext)) {
         const text = await fetch(url).then((r) => r.text());
-        pages.innerHTML = `<div class="textdoc">${esc(text)}</div>`;
+        if (my === token) host.innerHTML = `<div class="textdoc">${esc(text)}</div>`;
       } else if (["png", "jpg"].includes(item.ext)) {
-        pages.innerHTML = `<div class="page" style="width:min(900px,100%)"><img src="${esc(url)}" alt="${esc(item.label)}" style="width:100%;display:block"/></div>`;
+        host.innerHTML = `<div class="page" style="width:min(900px,100%)"><img src="${esc(url)}" alt="${esc(item.label)}" style="width:100%;display:block"/></div>`;
       } else {
-        pages.innerHTML = `<div class="empty" style="max-width:520px">Ce fichier ${esc(item.ext.toUpperCase())} ne peut pas être affiché ici.<br/><br/><a class="btn primary" href="${esc(url)}" download>${ICON.dl} Télécharger</a> ${item.local ? "" : `<a class="btn" href="${esc(ghUrl(path))}" target="_blank" rel="noopener">Voir sur GitHub</a>`}</div>`;
+        host.innerHTML = `<div class="empty" style="max-width:520px">Ce fichier ${esc(item.ext.toUpperCase())} ne peut pas être affiché ici.<br/><br/><a class="btn primary" href="${esc(url)}" download>${ICON.dl} Télécharger</a></div>`;
       }
     } catch (err) {
       console.error(err);
-      pages.innerHTML = `<div class="empty" style="max-width:520px">Impossible de charger ce fichier (${esc(err.message || err)}).<br/><br/><a class="btn" href="${esc(fileUrl(item))}" target="_blank" rel="noopener">Ouvrir le fichier ${ICON.ext}</a></div>`;
+      if (my === token) host.innerHTML = `<div class="empty" style="max-width:520px">Impossible de charger ce fichier (${esc(err.message || err)}).<br/><br/><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Ouvrir le fichier ${ICON.ext}</a></div>`;
     }
-  })();
-
+    return null;
+  }
   let rt;
-  const onResize = () => { clearTimeout(rt); rt = setTimeout(() => doc && layoutPdf(), 250); };
+  const onResize = () => { clearTimeout(rt); rt = setTimeout(() => doc && layout(), 250); };
   window.addEventListener("resize", onResize);
-  cleanup = () => {
-    disposed = true; clearInterval(tick); observer?.disconnect(); window.removeEventListener("resize", onResize); doc?.destroy();
-    if (notes.value !== store.get("notes:" + path, "")) store.set("notes:" + path, notes.value);
+  return {
+    open,
+    get item() { return current; },
+    zoom(dz) { zoom = Math.min(2.5, Math.max(0.5, zoom + dz)); store.set("zoom", zoom); if (doc) layout(); },
+    toggleDim() { dim = !dim; store.set("dim", dim); pageEls().forEach((p) => p.classList.toggle("dim", dim)); },
+    goTo(n) { const el = host.querySelector(`.page[data-n="${n}"]`); if (el) host.parentElement.scrollTo({ top: el.offsetTop - 64, behavior: "smooth" }); },
+    destroy() { disposed = true; observer?.disconnect(); window.removeEventListener("resize", onResize); doc?.destroy(); },
   };
+}
+
+function renderRoom(path) {
+  const { course, item } = findItem(path);
+  if (!item) { app.innerHTML = `<div class="wrap"><div class="empty">Fichier introuvable. <a href="#/">Retour aux cours</a></div></div>`; return; }
+  const exam = isExamKind(item.kind) && !isSolutionOnly(item) && !item.tags.includes("Aide-mémoire") && !item.tags.includes("Résumé") && item.ext === "pdf";
+  const sols = solutionsFor(course, item);
+  const backTab = `#/c/${encodeURIComponent(course.code)}/${encodeURIComponent(item.kind)}`;
+  app.innerHTML = `<div class="room">
+    <div class="viewer" id="viewer">
+      <div class="viewer-bar">
+        <div style="display:flex;gap:10px;align-items:center;min-width:0">
+          <a class="btn sm ghost" href="${backTab}">← ${esc(course.code)}</a>
+          <span class="title">${esc(kindSingle(item.kind))} · ${esc(item.label)}</span>
+          <div class="seg" id="docs"></div>
+        </div>
+        <div style="display:flex;gap:4px">
+          <button class="btn sm ghost" id="zout" title="Zoom arrière">−</button>
+          <button class="btn sm ghost" id="zin" title="Zoom avant">+</button>
+          <button class="btn sm ghost" id="dim" title="Pages sombres">◐</button>
+          <a class="btn sm ghost" id="dl" href="${esc(fileUrl(item))}" download title="Télécharger">${ICON.dl}</a>
+        </div>
+      </div>
+      <div class="pages" id="pages"></div>
+    </div>
+    <aside class="panel" id="panel"></aside>
+  </div>`;
+  const viewer = createViewer(app.querySelector("#pages"));
+  app.querySelector("#zin").addEventListener("click", () => viewer.zoom(0.15));
+  app.querySelector("#zout").addEventListener("click", () => viewer.zoom(-0.15));
+  app.querySelector("#dim").addEventListener("click", () => viewer.toggleDim());
+  const docTabs = (showSols) => {
+    const list = [item, ...(showSols ? sols : [])];
+    app.querySelector("#docs").innerHTML = list.length > 1 ? list.map((d, i) => `<button class="seg-btn" data-doc="${i}" aria-pressed="${viewer.item === d || (!viewer.item && i === 0)}">${i === 0 ? "Énoncé" : "Solution" + (sols.length > 1 ? " " + i : "")}</button>`).join("") : "";
+    app.querySelectorAll("[data-doc]").forEach((b) => b.addEventListener("click", () => {
+      const d = list[Number(b.dataset.doc)];
+      app.querySelectorAll("[data-doc]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+      app.querySelector("#dl").href = fileUrl(d);
+      viewer.open(d);
+    }));
+  };
+  const firstLoad = viewer.open(item);
+  let teardown = () => {};
+  cleanup = () => { teardown(); viewer.destroy(); };
+  if (exam) teardown = moodleSheet({ path, course, item, sols, viewer, firstLoad, docTabs });
+  else { docTabs(true); teardown = notesPanel({ path, course, item, sols }); }
+}
+
+// Plain panel for solutions, cheat sheets, TDs…: scratch notes + links.
+function notesPanel({ path, course, item, sols }) {
+  const panel = app.querySelector("#panel");
+  const p = progress()[path];
+  const siblings = course.items.filter((o) => o.kind === item.kind && o !== item && !sols.includes(o)).slice(0, 8);
+  panel.innerHTML = `
+    <section>
+      <h3>Brouillon <span class="faint" id="saved" style="font-size:12px;font-weight:400"></span></h3>
+      <textarea class="notes" id="notes" placeholder="Tes notes ici. Sauvegardé automatiquement dans ce navigateur."></textarea>
+    </section>
+    <section>
+      <h3>Suivi</h3>
+      <button class="btn sm ${p ? "" : "primary"}" id="done">${p ? "Lu ✓" : "Marquer comme lu"}</button>
+    </section>
+    ${siblings.length ? `<section><h3>Autres ${esc(kindLabel(item.kind).toLowerCase())}</h3><div class="related">${siblings.map((s) => `<a href="#/x/${encodeURIComponent(s.path)}"><span>${esc(s.label)} ${s.tags.map((t) => `<span class="faint">· ${esc(t)}</span>`).join("")}</span><span>→</span></a>`).join("")}</div></section>` : ""}`;
+  const notes = panel.querySelector("#notes");
+  notes.value = store.get("notes:" + path, "");
+  let nt;
+  notes.addEventListener("input", () => { clearTimeout(nt); nt = setTimeout(() => { store.set("notes:" + path, notes.value); panel.querySelector("#saved").textContent = "sauvegardé"; }, 400); });
+  panel.querySelector("#done").addEventListener("click", (e) => {
+    const cur = progress()[path];
+    setProgress(path, cur ? null : { score: null, at: Date.now(), code: course.code, label: item.label, kind: item.kind });
+    e.currentTarget.textContent = cur ? "Marquer comme lu" : "Lu ✓";
+    e.currentTarget.classList.toggle("primary", !!cur);
+  });
+  return () => { clearTimeout(nt); store.set("notes:" + path, notes.value); };
+}
+
+// Moodle-style answer sheet next to the real exam PDF.
+function moodleSheet({ path, course, item, sols, viewer, firstLoad, docTabs }) {
+  const panel = app.querySelector("#panel");
+  const attKey = "att:" + path, histKey = "hist:" + path, detKey = "det:" + path;
+  const defDur = state.config.durations?.[item.kind] || 120;
+  const newAttempt = (det) => ({
+    n: det?.questions.length || 0, points: Object.fromEntries((det?.questions || []).map((q) => [q.n, q.points])),
+    pages: Object.fromEntries((det?.questions || []).map((q) => [q.n, q.page])),
+    answers: {}, flags: {}, grades: {}, cur: 1, submitted: false, dur: defDur, elapsed: 0, runningSince: null, peeked: false,
+  });
+  let det = store.get(detKey, null);
+  let a = store.get(attKey, null);
+  // Older saved timer/notes from the first version of the room.
+  if (!a) {
+    a = newAttempt(det);
+    const oldTimer = store.get("timer:" + path, null);
+    if (oldTimer) Object.assign(a, { dur: oldTimer.dur, elapsed: oldTimer.elapsed, runningSince: oldTimer.runningSince });
+    const oldNotes = store.get("notes:" + path, "");
+    if (oldNotes) a.answers.general = oldNotes;
+  }
+  let tick = null, detecting = !det;
+  const save = () => store.set(attKey, a);
+  const elapsed = () => a.elapsed + (a.runningSince ? (Date.now() - a.runningSince) / 1000 : 0);
+  const pts = (n) => a.points[n] ?? null;
+  const hasPoints = () => a.n > 0 && Array.from({ length: a.n }, (_, i) => pts(i + 1)).every((x) => x != null);
+  const weight = (n) => (hasPoints() ? pts(n) : 1);
+  const totalW = () => Array.from({ length: a.n }, (_, i) => weight(i + 1)).reduce((s, x) => s + x, 0);
+  const scoreW = () => Array.from({ length: a.n }, (_, i) => (a.grades[i + 1] ?? 0) * weight(i + 1)).reduce((s, x) => s + x, 0);
+  const pct = () => (totalW() ? Math.round((scoreW() / totalW()) * 100) : 0);
+  const answered = (n) => !!(a.answers[n] && String(a.answers[n]).trim());
+
+  function draw() {
+    const n = a.cur, sub = a.submitted;
+    const left = a.dur * 60 - elapsed();
+    const graded = Object.keys(a.grades).filter((k) => k !== "general" && Number(k) <= a.n).length;
+    const hist = store.get(histKey, []);
+    docTabs(sub || a.peeked);
+    panel.innerHTML = `
+      ${sub ? `<section class="result-sec">
+          <div class="eyebrow">Résultat${graded < a.n ? ` · ${a.n - graded} à corriger` : ""}</div>
+          <div class="result-line"><span class="big">${pct()} %</span><span class="muted">${hasPoints() ? `${fmtPts(scoreW())} / ${fmtPts(totalW())} pts` : `${fmtPts(scoreW())} / ${a.n}`}</span></div>
+          <div class="progress-bar"><i style="width:${pct()}%"></i></div>
+          <div class="faint" style="font-size:13px">Temps : ${fmtTime(a.elapsed)}${sols.length ? "" : " · aucune solution dans le dépôt, corrige avec tes notes de cours"}</div>
+        </section>`
+      : `<section>
+          <h3>Minuterie <span class="faint mono" id="tmode"></span></h3>
+          <div class="progress-bar"><i id="tbar" style="width:0%"></i></div>
+          <div class="timer" id="tclock">${fmtTime(left)}</div>
+          <div class="timer-ctl">
+            <button class="btn sm primary" id="tstart">Démarrer</button>
+            <button class="btn sm" id="treset">Réinitialiser</button>
+            <select id="tdur" aria-label="Durée">${[...new Set([30, 60, 90, 120, 150, 180, a.dur])].sort((x, y) => x - y).map((m) => `<option value="${m}" ${m === a.dur ? "selected" : ""}>${m >= 60 ? fmtPts(m / 60) + " h" : m + " min"}</option>`).join("")}</select>
+          </div>
+        </section>`}
+      <section>
+        <h3>Navigation du test ${!sub ? `<span class="qcount"><button class="btn sm ghost" id="qminus" title="Retirer une question" ${a.n <= 1 ? "disabled" : ""}>−</button><span class="mono">${a.n}</span><button class="btn sm ghost" id="qplus" title="Ajouter une question">+</button></span>` : ""}</h3>
+        ${detecting ? `<div class="faint" style="font-size:13px;display:flex;gap:8px;align-items:center"><div class="spinner" style="width:14px;height:14px;border-width:2px"></div>Lecture des questions du PDF…</div>`
+          : a.n ? `<div class="dots">${Array.from({ length: a.n }, (_, i) => {
+              const k = i + 1, g = a.grades[k];
+              const cls = [k === n && "current", answered(k) && "answered", a.flags[k] && "flagged", sub && g != null && (g === 1 ? "good" : g === 0 ? "bad" : "half")].filter(Boolean).join(" ");
+              return `<button class="dot ${cls}" data-q="${k}" aria-label="Question ${k}">${k}</button>`;
+            }).join("")}</div>
+            ${det && !det.questions.length && !sub ? `<div class="faint" style="font-size:12.5px">Questions non détectées dans ce PDF${det.scanned ? " (document scanné)" : ""} : ajuste le nombre avec − / +.</div>` : ""}`
+          : `<div class="faint" style="font-size:13px">Combien de questions dans cet examen ? Ajoute-les avec +.</div>`}
+      </section>
+      ${a.n ? `<section class="qsheet">
+        <div class="qsheet-head">
+          <div><b>Question ${n}</b> ${pts(n) != null ? `<span class="faint">· ${fmtPts(pts(n))} pt${pts(n) > 1 ? "s" : ""}</span>` : ""}</div>
+          <div style="display:flex;gap:4px">
+            ${a.pages[n] ? `<button class="btn sm ghost" id="goto" title="Aller à la page ${a.pages[n]}">p. ${a.pages[n]}</button>` : ""}
+            ${!sub ? `<button class="btn sm ghost" id="flag" aria-pressed="${!!a.flags[n]}">${ICON.flag} ${a.flags[n] ? "Marquée" : "Marquer"}</button>` : ""}
+          </div>
+        </div>
+        <textarea class="notes answer" id="answer" placeholder="${sub ? "Aucune réponse" : "Ta réponse à la question " + n + "…"}" ${sub ? "readonly" : ""}>${esc(a.answers[n] || "")}</textarea>
+        ${!sub ? `<label class="pts-edit faint">Barème <input type="number" min="0" step="0.25" id="ptsin" value="${pts(n) ?? ""}" placeholder="?" /> pts</label>` : ""}
+        ${sub ? `<div class="grade-row" role="radiogroup" aria-label="Correction">${GRADES.map((g) => `<button class="grade ${g.cls}" data-g="${g.v}" aria-pressed="${a.grades[n] === g.v}">${g.label}</button>`).join("")}</div>` : ""}
+        <div class="qnav" style="margin-top:12px">
+          <button class="btn sm" id="qprev" ${n <= 1 ? "disabled" : ""}>← Précédente</button>
+          <button class="btn sm" id="qnext" ${n >= a.n ? "disabled" : ""}>Suivante →</button>
+        </div>
+      </section>` : ""}
+      <section>
+        ${sub ? `<button class="btn" id="again" style="width:100%">Nouvelle tentative</button>`
+          : `<button class="btn primary" id="finish" style="width:100%" ${a.n ? "" : "disabled"}>Terminer la tentative…</button>
+             ${sols.length && !a.peeked ? `<button class="btn sm ghost" id="peek" style="width:100%;margin-top:6px">Voir la solution maintenant</button>` : ""}`}
+      </section>
+      ${hist.length ? `<section><h3>Tentatives</h3><div class="related">${hist.slice().reverse().slice(0, 6).map((h, i) => `<div class="hist"><span>#${hist.length - i} · ${new Date(h.at).toLocaleDateString("fr-CA")}</span><span class="mono">${h.pct} %${h.time ? " · " + fmtTime(h.time) : ""}</span></div>`).join("")}</div></section>` : ""}
+      ${!sub ? `<section><h3>Brouillon général</h3><textarea class="notes" id="general" style="min-height:120px" placeholder="Calculs, idées… sauvegardé automatiquement.">${esc(a.answers.general || "")}</textarea></section>` : ""}`;
+    wire();
+  }
+
+  function paintTimer() {
+    const $ = (s) => panel.querySelector(s);
+    if (!$("#tclock")) return;
+    const total = a.dur * 60, left = total - elapsed();
+    $("#tclock").textContent = left >= 0 ? fmtTime(left) : "+" + fmtTime(-left);
+    $("#tclock").classList.toggle("low", left < 10 * 60 && !!(a.runningSince || a.elapsed));
+    $("#tbar").style.width = Math.min(100, (elapsed() / total) * 100) + "%";
+    $("#tstart").textContent = a.runningSince ? "Pause" : a.elapsed ? "Reprendre" : "Démarrer";
+    $("#tmode").textContent = left < 0 ? "temps dépassé" : a.runningSince ? "en cours" : a.elapsed ? "en pause" : "";
+  }
+
+  function wire() {
+    const $ = (s) => panel.querySelector(s);
+    const go = (k) => { a.cur = Math.min(Math.max(1, k), a.n); save(); draw(); if (a.pages[a.cur] && viewer.item === item) viewer.goTo(a.pages[a.cur]); };
+    panel.querySelector(".dots")?.addEventListener("click", (e) => { const d = e.target.closest("[data-q]"); if (d) go(Number(d.dataset.q)); });
+    $("#qprev")?.addEventListener("click", () => go(a.cur - 1));
+    $("#qnext")?.addEventListener("click", () => go(a.cur + 1));
+    $("#goto")?.addEventListener("click", () => viewer.goTo(a.pages[a.cur]));
+    $("#flag")?.addEventListener("click", () => { a.flags[a.cur] = !a.flags[a.cur]; save(); draw(); });
+    $("#qplus")?.addEventListener("click", () => { a.n++; save(); draw(); });
+    $("#qminus")?.addEventListener("click", () => { a.n = Math.max(1, a.n - 1); a.cur = Math.min(a.cur, a.n); save(); draw(); });
+    $("#answer")?.addEventListener("input", (e) => { a.answers[a.cur] = e.target.value; save(); panel.querySelector(`.dot[data-q="${a.cur}"]`)?.classList.toggle("answered", !!e.target.value.trim()); });
+    $("#general")?.addEventListener("input", (e) => { a.answers.general = e.target.value; save(); });
+    $("#ptsin")?.addEventListener("change", (e) => { const v = e.target.value === "" ? null : Math.max(0, Number(e.target.value)); a.points[a.cur] = v; save(); draw(); });
+    panel.querySelectorAll("[data-g]").forEach((b) => b.addEventListener("click", () => {
+      const v = Number(b.dataset.g);
+      if (a.grades[a.cur] === v) delete a.grades[a.cur]; else a.grades[a.cur] = v;
+      save(); recordResult();
+      const allGraded = Array.from({ length: a.n }, (_, i) => a.grades[i + 1] != null).every(Boolean);
+      if (a.grades[a.cur] != null && a.cur < a.n && !allGraded) a.cur++;
+      draw();
+    }));
+    $("#tstart")?.addEventListener("click", () => { if (a.runningSince) { a.elapsed = elapsed(); a.runningSince = null; } else a.runningSince = Date.now(); save(); paintTimer(); });
+    $("#treset")?.addEventListener("click", async () => {
+      if ((a.elapsed || a.runningSince) && !(await modal({ title: "Réinitialiser la minuterie ?", body: "Le temps écoulé sera effacé. Tes réponses sont conservées.", confirm: "Réinitialiser" }))) return;
+      a.elapsed = 0; a.runningSince = null; save(); paintTimer();
+    });
+    $("#tdur")?.addEventListener("change", (e) => { a.dur = Number(e.target.value); save(); paintTimer(); });
+    $("#peek")?.addEventListener("click", async () => {
+      if (!(await modal({ title: "Voir la solution ?", body: "Elle sera disponible dans l’onglet Solution au-dessus de l’examen. Pour une vraie simulation, termine d’abord la tentative.", confirm: "Voir la solution" }))) return;
+      a.peeked = true; save(); draw();
+    });
+    $("#finish")?.addEventListener("click", async () => {
+      const empty = Array.from({ length: a.n }, (_, i) => i + 1).filter((k) => !answered(k)).length;
+      const flagged = Array.from({ length: a.n }, (_, i) => i + 1).filter((k) => a.flags[k]).length;
+      const parts = [empty && `${empty} question${empty > 1 ? "s" : ""} sans réponse`, flagged && `${flagged} marquée${flagged > 1 ? "s" : ""}`].filter(Boolean);
+      if (!(await modal({ title: "Terminer la tentative ?", body: (parts.length ? parts.join(", ") + ". " : "") + (sols.length ? "La solution s’ouvrira à côté pour que tu corriges chaque question." : "Tu pourras ensuite corriger chaque question."), confirm: "Terminer" }))) return;
+      a.elapsed = elapsed(); a.runningSince = null; a.submitted = true; a.cur = 1; save();
+      if (sols.length) { viewer.open(sols[0]); app.querySelector("#dl").href = fileUrl(sols[0]); }
+      recordResult(true);
+      draw();
+    });
+    $("#again")?.addEventListener("click", async () => {
+      if (!(await modal({ title: "Nouvelle tentative ?", body: "Tes réponses et ta correction actuelles seront effacées. Le résultat reste dans l’historique.", confirm: "Recommencer" }))) return;
+      const keep = { n: a.n, points: a.points, pages: a.pages, dur: a.dur };
+      a = { ...newAttempt(null), ...keep }; save();
+      viewer.open(item); app.querySelector("#dl").href = fileUrl(item);
+      draw();
+    });
+    paintTimer();
+  }
+
+  // Keeps the attempt history and the course progress in step with the grading.
+  function recordResult(isNew) {
+    const hist = store.get(histKey, []);
+    const entry = { at: Date.now(), pct: pct(), time: Math.round(a.elapsed) };
+    if (isNew || !hist.length || !a.histAt) { a.histAt = entry.at; hist.push(entry); }
+    else { const i = hist.findIndex((h) => h.at === a.histAt); if (i >= 0) hist[i] = { ...entry, at: a.histAt }; else hist.push(entry); }
+    store.set(histKey, hist); save();
+    setProgress(path, { score: Object.keys(a.grades).length ? pct() : null, at: Date.now(), time: Math.round(a.elapsed), code: course.code, label: item.label, kind: item.kind });
+  }
+
+  tick = setInterval(paintTimer, 500);
+  draw();
+  // Detect the questions once per exam, then cache it.
+  if (detecting) {
+    (async () => {
+      try {
+        const doc = await firstLoad;
+        if (!doc) { detecting = false; draw(); return; }
+        const { detectQuestions } = await import("./detect.js");
+        det = await detectQuestions(doc);
+        store.set(detKey, det);
+        if (!a.submitted && !Object.keys(a.answers).some((k) => k !== "general")) {
+          const fresh = newAttempt(det);
+          a = { ...a, n: fresh.n || a.n, points: fresh.points, pages: fresh.pages };
+          save();
+        }
+      } catch (err) { console.error(err); }
+      detecting = false;
+      if (panel.isConnected) draw();
+    })();
+  }
+  return () => { clearInterval(tick); };
 }
 
 /* ---------------- quizzes ---------------- */
@@ -477,6 +643,7 @@ async function renderQuiz(id) {
   if (!meta) { app.innerHTML = `<div class="wrap"><div class="empty">Quiz introuvable. <a href="#/quizzes">Tous les quiz</a></div></div>`; return; }
   app.innerHTML = `<div class="wrap"><div class="loading"><div class="spinner"></div>Chargement du quiz…</div></div>`;
   const quiz = await fetch(`quizzes/${encodeURIComponent(meta.file)}`).then((r) => r.json());
+  quiz.questions = quiz.questions.filter((q) => q.type !== "match");
   const key = "quiz:" + id;
   let s = store.get(key, null);
   const fresh = () => ({ i: 0, answers: {}, flags: {}, submitted: false, startedAt: Date.now(), order: quiz.questions.map((_, n) => n) });
@@ -569,6 +736,153 @@ async function renderQuiz(id) {
   };
   cleanup = () => clearInterval(tick);
   draw();
+}
+
+/* ---------------- practice mode (one question at a time, instant feedback) ---------------- */
+const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// Stable per-question shuffle of the right-hand column for "match" questions.
+function matchOptions(q, qi) {
+  const rights = [...new Set(q.pairs.map((p) => p[1]).concat(q.distractors || []))];
+  let seed = qi * 9301 + 49297;
+  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  for (let i = rights.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [rights[i], rights[j]] = [rights[j], rights[i]]; }
+  return rights;
+}
+
+async function renderPractice(id) {
+  const meta = state.quizzes.find((q) => q.id === id);
+  if (!meta) { app.innerHTML = `<div class="wrap"><div class="empty">Quiz introuvable. <a href="#/quizzes">Tous les quiz</a></div></div>`; return; }
+  app.innerHTML = `<div class="wrap"><div class="loading"><div class="spinner"></div>Chargement du quiz…</div></div>`;
+  const quiz = await fetch(`quizzes/${encodeURIComponent(meta.file)}`).then((r) => r.json());
+  const Q = quiz.questions;
+  const key = "prac:" + id;
+  const sessions = [...new Set(Q.map((q) => q.src).filter(Boolean))];
+  let s = store.get(key, null);
+  const pool = (filter) => Q.map((_, i) => i).filter((i) => filter === "all" || Q[i].src === filter);
+  const fresh = (filter = "all", only = null) => ({ filter, order: shuffle(only || pool(filter)), i: 0, res: {}, checked: false, ans: null, redo: !!only });
+  if (!s || !Array.isArray(s.order) || s.order.some((i) => i >= Q.length)) s = fresh();
+  const save = () => store.set(key, s);
+
+  const draw = () => {
+    const done = s.i >= s.order.length;
+    const qi = s.order[s.i], q = Q[qi];
+    const ok = Object.values(s.res).filter((v) => v).length, bad = Object.values(s.res).filter((v) => !v).length;
+    const rate = ok + bad ? Math.round((ok / (ok + bad)) * 100) + " %" : "–";
+    const allWrong = Object.keys(store.get(key + ":wrong", {})).length;
+    app.innerHTML = `
+      <header class="qhero">
+        <div class="wrap-narrow">
+          <div class="crumbs light"><a href="#/quizzes">Quiz</a><span>/</span><a href="#/c/${encodeURIComponent(quiz.course)}">${esc(quiz.course)}</a></div>
+          <h1>${esc(quiz.title)}</h1>
+          ${quiz.description ? `<p>${md(quiz.description)}</p>` : ""}
+          ${sessions.length > 1 ? `<div class="hchips" id="sess"><button class="hchip" data-f="all" aria-pressed="${s.filter === "all" && !s.redo}">Toutes</button>${sessions.map((x) => `<button class="hchip" data-f="${esc(x)}" aria-pressed="${s.filter === x && !s.redo}">${esc(x)}</button>`).join("")}</div>` : ""}
+          <div class="hbar">
+            <button class="hb" id="shuffle">Nouveau mélange</button>
+            <button class="hb ghost" id="redo" ${allWrong ? "" : "disabled"}>Refaire mes erreurs${allWrong ? ` (${allWrong})` : ""}</button>
+            <a class="hb ghost" href="#/q/${encodeURIComponent(id)}/examen">Mode examen</a>
+            <button class="hb ghost" id="reset">Effacer le score</button>
+          </div>
+          <div class="hstats">
+            <div><b>${done ? s.order.length : s.i + 1} / ${s.order.length}</b>question</div>
+            <div><b>${ok}</b>réussies</div><div><b>${bad}</b>ratées</div><div><b>${rate}</b>taux de réussite</div>
+          </div>
+          <div class="hprog"><i style="width:${(Object.keys(s.res).length / Math.max(1, s.order.length)) * 100}%"></i></div>
+        </div>
+      </header>
+      <div class="wrap-narrow" style="padding-top:22px;padding-bottom:60px">
+        ${done ? `<div class="pcard done-card"><h2>Série terminée</h2><p class="muted">${ok} bonne${ok > 1 ? "s" : ""} réponse${ok > 1 ? "s" : ""} sur ${ok + bad} (${rate}).</p>
+            <div class="act" style="justify-content:center"><button class="b" id="again">Nouveau mélange</button>${bad ? `<button class="b sec" id="redo2">Refaire mes erreurs</button>` : ""}</div></div>`
+          : `<div class="pcard">
+          <div class="pmeta">${q.src ? `<span class="tag">${esc(q.src)}</span>` : ""}${q.topic ? `<span class="tag">${esc(q.topic)}</span>` : ""}<span>${{ single: "Choix unique", multi: "Choix multiples", tf: "Vrai ou faux", short: "Réponse courte", numeric: "Réponse numérique", match: "Associer" }[q.type]}</span></div>
+          ${q.context ? `<details class="ctx" open><summary>Mise en contexte</summary><div>${md(q.context)}</div></details>` : ""}
+          <p class="pq">${md(q.prompt)}</p>
+          ${q.code ? `<pre class="snippet">${esc(q.code)}</pre>` : ""}
+          ${q.type === "multi" ? `<p class="hint">Plusieurs réponses possibles.</p>` : ""}
+          <div id="input">${inputHtml(q, qi)}</div>
+          <div class="act">${s.checked ? `<button class="b" id="next">${s.i + 1 < s.order.length ? "Question suivante →" : "Voir le résultat"}</button>` : `<button class="b" id="check">Valider</button><button class="b sec" id="skip">Passer</button>`}</div>
+          ${s.checked ? feedbackHtml(q, s.res[qi]) : ""}
+        </div>
+        <p class="pfoot">Raccourci : <kbd>Entrée</kbd> pour valider puis passer à la suivante. Questions originales sur la matière des anciens examens.</p>`}
+      </div>`;
+    wire(q, qi);
+  };
+
+  function inputHtml(q, qi) {
+    const a = s.ans, sub = s.checked;
+    if (q.type === "match") {
+      const opts = matchOptions(q, qi);
+      return `<div class="mtable">${q.pairs.map(([left, right], r) => {
+        const v = a?.[r] ?? "";
+        const cls = sub ? (v === right ? "ok" : "bad") : "";
+        return `<div class="mrow ${cls}"><div>${md(left)}</div><div><select data-r="${r}" ${sub ? "disabled" : ""}><option value="">— choisir —</option>${opts.map((o) => `<option ${o === v ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>${sub && v !== right ? `<small>${esc(right)}</small>` : ""}</div></div>`;
+      }).join("")}</div>`;
+    }
+    const list = choicesOf(q);
+    if (list) {
+      const multi = q.type === "multi";
+      return `<div class="opts">${list.map((c, n) => {
+        const picked = multi ? (a || []).includes(n) : a === n;
+        const right = multi ? q.answer.includes(n) : q.answer === n;
+        const cls = sub ? (right ? "ok" : picked ? "bad" : "") : picked ? "sel" : "";
+        return `<label class="opt ${cls}"><input type="${multi ? "checkbox" : "radio"}" name="o" value="${n}" ${picked ? "checked" : ""} ${sub ? "disabled" : ""}/><span>${md(c)}</span></label>`;
+      }).join("")}</div>`;
+    }
+    return `<input class="num" id="txt" ${q.type === "numeric" ? 'inputmode="decimal"' : ""} autocomplete="off" placeholder="${q.type === "numeric" ? "Entre un nombre" : "Écris ta réponse"}" value="${esc(a ?? "")}" ${sub ? "disabled" : ""}/>`;
+  }
+  function isRight(q, qi, a) {
+    if (q.type === "match") return q.pairs.every(([, right], r) => a?.[r] === right);
+    return checkAnswer(q, a);
+  }
+  function feedbackHtml(q, good) {
+    const ans = q.type === "match" ? "" : `<p><b>Réponse :</b> ${md(answerText(q))}</p>`;
+    return `<div class="fb ${good ? "ok" : "bad"}"><h2>${good ? "Bonne réponse !" : "Pas tout à fait."}</h2>${good ? "" : ans}${q.explanation ? `<p>${md(q.explanation)}</p>` : ""}</div>`;
+  }
+  function wire(q, qi) {
+    const $ = (x) => app.querySelector(x);
+    $("#input")?.addEventListener("change", (e) => {
+      if (s.checked) return;
+      if (q.type === "match") { const sel = e.target.closest("select"); if (!sel) return; s.ans = { ...(s.ans || {}), [sel.dataset.r]: sel.value }; }
+      else if (q.type === "multi") s.ans = [...app.querySelectorAll('input[name="o"]:checked')].map((x) => Number(x.value));
+      else if (choicesOf(q)) s.ans = Number(e.target.value);
+      save();
+      if (choicesOf(q)) app.querySelectorAll(".opt").forEach((l) => l.classList.toggle("sel", l.querySelector("input").checked));
+    });
+    $("#txt")?.addEventListener("input", (e) => { s.ans = e.target.value; save(); });
+    const check = () => {
+      if (s.ans == null || s.ans === "" || (Array.isArray(s.ans) && !s.ans.length)) { app.querySelector("#input").classList.add("shake"); setTimeout(() => app.querySelector("#input")?.classList.remove("shake"), 400); return; }
+      const good = isRight(q, qi, s.ans);
+      s.res[qi] = good; s.checked = true;
+      const wrong = store.get(key + ":wrong", {});
+      if (good) delete wrong[qi]; else wrong[qi] = 1;
+      store.set(key + ":wrong", wrong);
+      store.set("quizbest:" + id, Math.max(store.get("quizbest:" + id, 0), Math.round((Object.values(s.res).filter(Boolean).length / s.order.length) * 100)));
+      save(); draw();
+      app.querySelector(".fb")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    };
+    const next = () => { s.i++; s.checked = false; s.ans = null; save(); draw(); window.scrollTo({ top: 0 }); app.querySelector("#txt")?.focus(); };
+    $("#check")?.addEventListener("click", check);
+    $("#skip")?.addEventListener("click", () => { s.order.push(s.order.splice(s.i, 1)[0]); s.ans = null; save(); draw(); });
+    $("#next")?.addEventListener("click", next);
+    $("#shuffle")?.addEventListener("click", () => { s = fresh(s.redo ? "all" : s.filter); save(); draw(); });
+    $("#again")?.addEventListener("click", () => { s = fresh(s.filter); save(); draw(); });
+    const redo = () => { const w = Object.keys(store.get(key + ":wrong", {})).map(Number).filter((i) => i < Q.length); if (w.length) { s = fresh("all", w); save(); draw(); } };
+    $("#redo")?.addEventListener("click", redo);
+    $("#redo2")?.addEventListener("click", redo);
+    $("#reset")?.addEventListener("click", async () => { if (await modal({ title: "Effacer le score ?", body: "Ta progression et la liste de tes erreurs pour ce quiz seront effacées.", confirm: "Effacer" })) { store.del(key + ":wrong"); store.del("quizbest:" + id); s = fresh(); save(); draw(); } });
+    app.querySelector("#sess")?.addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (b) { s = fresh(b.dataset.f); save(); draw(); } });
+    onKey = (e) => {
+      if (e.key !== "Enter" || e.target.tagName === "SELECT" || document.querySelector(".overlay")) return;
+      e.preventDefault();
+      if (s.i >= s.order.length) return;
+      s.checked ? next() : check();
+    };
+  }
+  let onKey = () => {};
+  const keyHandler = (e) => onKey(e);
+  document.addEventListener("keydown", keyHandler);
+  cleanup = () => document.removeEventListener("keydown", keyHandler);
+  draw();
+  app.querySelector("#txt")?.focus();
 }
 
 /* ---------------- progress ---------------- */

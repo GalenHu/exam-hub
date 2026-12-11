@@ -1,10 +1,42 @@
 [
   {
+    "id": "inf1015-cpp",
+    "course": "INF1015",
+    "title": "C++ orienté objet : révision",
+    "timeLimit": 25,
+    "count": 16,
+    "file": "inf1015-cpp.json"
+  },
+  {
+    "id": "inf2010-structures",
+    "course": "INF2010",
+    "title": "Structures de données et algorithmes",
+    "timeLimit": 25,
+    "count": 15,
+    "file": "inf2010-structures.json"
+  },
+  {
     "id": "inf2610-processes",
     "course": "INF2610",
-    "title": "Processus, fork() et ordonnancement",
+    "title": "Systèmes d'exploitation : révision",
     "timeLimit": 15,
-    "count": 10,
+    "count": 16,
     "file": "inf2610-processes.json"
+  },
+  {
+    "id": "inf3405-reseaux",
+    "course": "INF3405",
+    "title": "Réseaux informatiques : révision",
+    "timeLimit": 25,
+    "count": 15,
+    "file": "inf3405-reseaux.json"
+  },
+  {
+    "id": "log2440-web",
+    "course": "LOG2440",
+    "title": "Développement Web : révision",
+    "timeLimit": 20,
+    "count": 14,
+    "file": "log2440-web.json"
   }
 ]
