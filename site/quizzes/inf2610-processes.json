@@ -1,0 +1,75 @@
+{
+  "id": "inf2610-processes",
+  "course": "INF2610",
+  "title": "Processus, fork() et ordonnancement",
+  "timeLimit": 15,
+  "questions": [
+    {
+      "type": "numeric",
+      "prompt": "Combien de fois `hello` est-il affiché quand ce programme s'exécute (sans erreur) ?",
+      "code": "int main() {\n    fork();\n    fork();\n    fork();\n    printf(\"hello\\n\");\n}",
+      "answer": 8,
+      "explanation": "Chaque `fork()` double le nombre de processus : 1 → 2 → 4 → 8, et chaque processus exécute le `printf`."
+    },
+    {
+      "type": "single",
+      "prompt": "Que retourne `fork()` dans le processus **enfant** ?",
+      "choices": ["Le PID du parent", "0", "Son propre PID", "-1"],
+      "answer": 1,
+      "explanation": "L'enfant reçoit 0, le parent reçoit le PID de l'enfant, et -1 signifie que le fork a échoué."
+    },
+    {
+      "type": "tf",
+      "prompt": "Après un `execvp()` réussi, les lignes de code qui le suivent dans le programme appelant sont quand même exécutées.",
+      "answer": 1,
+      "explanation": "Faux. `exec*` remplace l'image du processus ; il ne retourne qu'en cas d'échec."
+    },
+    {
+      "type": "single",
+      "prompt": "Un processus enfant s'est terminé, mais son parent n'a pas encore appelé `wait()`. L'enfant est un…",
+      "choices": ["Processus orphelin", "Démon", "Processus zombie", "Thread"],
+      "answer": 2,
+      "explanation": "Un zombie garde son entrée dans la table des processus jusqu'à ce que le parent le récupère. Un orphelin est un enfant dont le parent est mort avant lui."
+    },
+    {
+      "type": "multi",
+      "prompt": "Lesquels de ces éléments sont partagés entre les threads d'un même processus ?",
+      "choices": ["Le tas (heap)", "La pile", "Les descripteurs de fichiers ouverts", "Les variables globales", "Les registres / compteur ordinal"],
+      "answer": [0, 2, 3],
+      "explanation": "Les threads partagent l'espace d'adressage (tas, variables globales) et les descripteurs de fichiers ; chaque thread a sa propre pile et ses propres registres."
+    },
+    {
+      "type": "numeric",
+      "prompt": "Trois tâches arrivent à t=0 dans l'ordre P1 (durée 6), P2 (durée 3), P3 (durée 1). Avec **FCFS**, quel est le temps d'attente moyen ?",
+      "answer": 5,
+      "tolerance": 0.01,
+      "explanation": "Attentes : P1 = 0, P2 = 6, P3 = 9. Moyenne = 15 / 3 = 5."
+    },
+    {
+      "type": "numeric",
+      "prompt": "Mêmes tâches (P1 = 6, P2 = 3, P3 = 1, toutes à t=0) avec **SJF** non préemptif. Temps d'attente moyen ?",
+      "answer": 1.67,
+      "tolerance": 0.01,
+      "explanation": "Ordre P3, P2, P1. Attentes : P3 = 0, P2 = 1, P1 = 4. Moyenne = 5 / 3 ≈ 1,67."
+    },
+    {
+      "type": "single",
+      "prompt": "Quel numéro de descripteur correspond à la sortie d'erreur standard par défaut ?",
+      "choices": ["0", "1", "2", "3"],
+      "answer": 2,
+      "explanation": "0 = stdin, 1 = stdout, 2 = stderr."
+    },
+    {
+      "type": "short",
+      "prompt": "Quel appel système crée un canal anonyme unidirectionnel entre processus apparentés ?",
+      "answer": ["pipe", "pipe()"],
+      "explanation": "`pipe(int fd[2])` donne une extrémité de lecture `fd[0]` et une extrémité d'écriture `fd[1]`."
+    },
+    {
+      "type": "tf",
+      "prompt": "Le tourniquet (round-robin) avec un quantum très grand se comporte comme FCFS.",
+      "answer": 0,
+      "explanation": "Vrai. Si le quantum dépasse chaque durée d'exécution, aucune tâche n'est jamais préemptée."
+    }
+  ]
+}

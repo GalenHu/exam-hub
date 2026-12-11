@@ -1,0 +1,10 @@
+[
+  {
+    "id": "inf2610-processes",
+    "course": "INF2610",
+    "title": "Processus, fork() et ordonnancement",
+    "timeLimit": 15,
+    "count": 10,
+    "file": "inf2610-processes.json"
+  }
+]

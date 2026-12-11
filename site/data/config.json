@@ -1,0 +1,29 @@
+{
+  "siteName": "Exam Hub",
+  "source": { "owner": "o-benz", "repo": "OverEngineered", "branch": "main" },
+  "externalLinks": [
+    { "label": "Banque de quiz AEP (mot de passe Poly)", "url": "https://quiz.aep.polymtl.ca/public/recherche.php" }
+  ],
+  "durations": { "Intra": 120, "Final": 150, "Quiz": 30 },
+  "courseNames": {
+    "INF1007": "Introduction à la programmation",
+    "INF1015": "Programmation orientée objet avancée",
+    "INF1500": "Logique des systèmes numériques",
+    "INF1900": "Projet initial de système embarqué",
+    "INF2010": "Structures de données et algorithmes",
+    "INF2610": "Noyau d'un système d'exploitation",
+    "INF2705": "Infographie",
+    "INF3405": "Réseaux informatiques",
+    "INF3610": "Systèmes embarqués temps réel",
+    "INF3710": "Fichiers et bases de données",
+    "INF3995": "Projet de conception d'un système informatique",
+    "INF8225": "Techniques probabilistes et d'apprentissage",
+    "INF8480": "Systèmes répartis et infonuagique",
+    "INF8808": "Visualisation de données",
+    "LOG2440": "Méthodes de développement et conception Web",
+    "LOG2990": "Projet de logiciel d'application",
+    "LOG3900": "Projet d'évolution d'un logiciel",
+    "MTH2302D": "Probabilités et statistique",
+    "SSH3201": "Économie de l'ingénieur"
+  }
+}
